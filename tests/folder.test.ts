@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryFS } from '../src/fs/memory';
 import { joinPath } from '../src/fs/types';
-import { graphDirName, graphLevelFolder, nodeDirName, readProject, resourceFileName, writeProject } from '../src/model/folder';
+import { graphDirName, graphLevelFolder, nodeDirName, readProject, resourceFileName, writeNodeDir, writeProject } from '../src/model/folder';
 import { RESOURCES_DIR } from '../src/model/folder';
 import { addFolder, addGraph, projectFromGraph } from '../src/model/project';
 import { normalizeStyle } from '../src/model/style';
@@ -317,5 +317,24 @@ describe('目录项目的分组', () => {
     expect(back.grouped).toBe(true);
     expect(back.folders?.map((f) => f.name)).toContain('产线');
     expect(back.graphs.find((g) => g.id === created.id)?.folderId).toBe(folder.id);
+  });
+});
+
+
+describe('单独导出节点', () => {
+  it('写出 node.json 与资源文件到节点目录', async () => {
+    const fs = new MemoryFS();
+    const bytes = new Uint8Array([1, 2, 3, 4]);
+    const target = node('n_one', '高炉', {
+      resources: [
+        { id: 'r_icon', type: 'image', label: '图标', path: 'assets/icon.png' },
+      ],
+    });
+    await writeNodeDir(fs, '', target, { readResource: async () => bytes });
+    const raw = JSON.parse((await fs.readText('node.json')) ?? '{}');
+    expect(raw.title).toBe('高炉');
+    expect(raw.resources?.[0]?.file).toMatch(/^resources\//);
+    const written = await fs.readBytes(raw.resources[0].file);
+    expect(written && Array.from(written)).toEqual([1, 2, 3, 4]);
   });
 });

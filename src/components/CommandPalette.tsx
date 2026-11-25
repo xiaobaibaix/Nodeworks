@@ -80,6 +80,13 @@ export default function CommandPalette() {
       run: () => useGraph.getState().saveCurrentProject(),
     });
     list.push({
+      id: 'export-node',
+      label: '导出当前节点（含资源）…',
+      hint: 'node.json + resources/',
+      group: '命令',
+      run: () => void useGraph.getState().exportNode(),
+    });
+    list.push({
       id: 'save-file',
       label: '下载项目文件…',
       hint: 'nodeworks.project.json',

@@ -148,7 +148,7 @@ async function writeGraphDir(
   }
 }
 
-async function writeNodeDir(
+export async function writeNodeDir(
   fs: ProjectFS,
   dir: string,
   node: UnitNode,

@@ -41,7 +41,7 @@ import {
 } from './model/providers';
 import { loadCached, loadProject, pickGraphFile, saveCached, saveProject as saveProjectDoc } from './persistence';
 import { DiskFS } from './fs/disk';
-import { graphDirName, graphLevelFolder, hasFolderProject, nodeDirName, readProject, resourceFileName, writeProject } from './model/folder';
+import { graphDirName, graphLevelFolder, hasFolderProject, nodeDirName, readProject, resourceFileName, writeNodeDir, writeProject } from './model/folder';
 import { clearFolderHandle, loadFolderHandle, saveFolderHandle } from './fs/handleStore';
 import { joinPath } from './fs/types';
 import type { Endpoint, Graph, KindDef, PropMeta, ResourceItem, ResourceType, UnitNode, UnitPort, UnitEdge } from './model/types';
@@ -307,6 +307,7 @@ interface Store {
   reloadFolder(): Promise<void>;
   readFolderAsset(nodeId: string, resource: ResourceItem): Promise<Blob | null>;
   folderAssetPath(nodeId: string, resource: ResourceItem): string | null;
+  exportNode(): Promise<void>;
   enterSubgraph(id: string): void;
   goToPath(depth: number): void;
   setPreview(on: boolean): void;
@@ -2228,6 +2229,63 @@ export const useGraph = create<Store>((set, get) => ({
     if (!node || !card) return null;
     const rel = resource.file ?? joinPath('resources', resourceFileName(resource));
     return joinPath('graphs', graphLevelFolder(card.level ?? 0), graphDirName(card.name, card.id), 'nodes', nodeDirName(node), rel);
+  },
+
+  exportNode: async () => {
+    const state = get();
+    if (state.path.length || state.selectedNodes.length !== 1) {
+      set({ toast: '只支持导出当前层选中的单个节点' });
+      return;
+    }
+    const node = graphOf(state).nodes.find((n) => n.id === state.selectedNodes[0]);
+    if (!node) return;
+    if (typeof window === 'undefined' || !window.showDirectoryPicker) {
+      set({ toast: '当前浏览器不支持选择导出目录' });
+      return;
+    }
+    let parent: FileSystemDirectoryHandle;
+    try {
+      parent = await window.showDirectoryPicker({ mode: 'readwrite' });
+    } catch (error) {
+      if ((error as DOMException)?.name !== 'AbortError') set({ toast: `导出失败：${(error as Error).message}` });
+      return;
+    }
+    try {
+      const dirName = nodeDirName(node);
+      const dir = await parent.getDirectoryHandle(dirName, { create: true });
+      const fs = new DiskFS(dir);
+      let copied = 0;
+      let missing = 0;
+      await writeNodeDir(fs, '', structuredClone(node), {
+        readResource: async (owner, resource) => {
+          const blob = await get().readFolderAsset(owner.id, resource);
+          if (blob) {
+            copied += 1;
+            return new Uint8Array(await blob.arrayBuffer());
+          }
+          try {
+            const res = await fetch(resource.path);
+            const type = res.headers.get('content-type') ?? '';
+            if (res.ok && !type.includes('text/html')) {
+              const bytes = new Uint8Array(await res.arrayBuffer());
+              if (bytes.length) {
+                copied += 1;
+                return bytes;
+              }
+            }
+          } catch {
+            /* 资源不在线时忽略 */
+          }
+          missing += 1;
+          return null;
+        },
+      });
+      set({
+        toast: `已导出「${node.title}」到 ${dirName}/（${copied} 个资源文件${missing ? `，${missing} 个缺失` : ''}）`,
+      });
+    } catch (error) {
+      set({ toast: `导出节点失败：${(error as Error).message}` });
+    }
   },
 
   readFolderAsset: async (nodeId, resource) => {

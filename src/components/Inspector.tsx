@@ -249,6 +249,7 @@ export default function Inspector() {
   const projectGraphs = useGraph((s) => s.projectGraphs);
   const selectedNodes = useGraph((s) => s.selectedNodes);
   const edgeId = useGraph((s) => s.selectedEdge);
+  const exportNode = useGraph((s) => s.exportNode);
   const renameNode = useGraph((s) => s.renameNode);
   const setKind = useGraph((s) => s.setKind);
   const setProp = useGraph((s) => s.setProp);
@@ -331,6 +332,9 @@ export default function Inspector() {
     return (
       <aside className="inspector">
         <h2>单元 <span className="dim">只读预览</span></h2>
+        <div className="sec-actions">
+          <button className="icon" title="导出这个节点（node.json 与资源文件）" onClick={() => void exportNode()}>⤓</button>
+        </div>
         <div className="field"><span>标题</span><div>{node.title}</div></div>
         <div className="field"><span>kind</span><div>{node.kind || '（无）'}</div></div>
         <h3>属性 <span className="dim">{Object.keys(node.props).length}</span></h3>
@@ -370,6 +374,9 @@ export default function Inspector() {
   return (
     <aside className="inspector">
       <h2>单元</h2>
+      <div className="sec-actions">
+        <button className="icon" title="导出这个节点（node.json 与资源文件）" onClick={() => void exportNode()}>⤓</button>
+      </div>
       <label className="field">
         <span>标题</span>
         <TextCommit value={node.title} onCommit={(v) => renameNode(node.id, v)} />
