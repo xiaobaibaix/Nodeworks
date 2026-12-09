@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createEdge, createNode, createPort } from '../src/model/ops';
 import type { Graph, UnitNode } from '../src/model/types';
-import { portDirOf, useGraph } from '../src/store';
+import { edgeStyleOf, portDirOf, useGraph } from '../src/store';
 import { resetStore } from './helpers';
 
 function setGraph(graph: Graph): void {
@@ -435,6 +435,16 @@ describe('多图容器', () => {
     expect(portDirOf(useGraph.getState())).toBe('horizontal');
     useGraph.getState().switchGraph('a');
     expect(portDirOf(useGraph.getState())).toBe('vertical');
+  });
+
+  it('连线样式也是每张图独立', () => {
+    seedProject();
+    useGraph.getState().setEdgeStyle('straight');
+    expect(edgeStyleOf(useGraph.getState())).toBe('straight');
+    useGraph.getState().switchGraph('b');
+    expect(edgeStyleOf(useGraph.getState())).toBe('smooth');
+    useGraph.getState().switchGraph('a');
+    expect(edgeStyleOf(useGraph.getState())).toBe('straight');
   });
 
   it('新建图会带上并共享 kinds', () => {

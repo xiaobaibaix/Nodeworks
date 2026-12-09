@@ -1,5 +1,5 @@
 import type { ProjectDoc, ProjectGraph } from './project';
-import type { PortLayout } from './types';
+import type { EdgeStyle, PortLayout } from './types';
 import { graphLevelLabel, parseProjectDoc } from './project';
 import { EMPTY_STYLE, normalizeStyle, type ProjectStyle } from './style';
 import type { Graph, ResourceItem, UnitEdge, UnitNode } from './types';
@@ -16,7 +16,7 @@ interface ProjectFile {
   version: 1;
   active: string;
   kinds: Graph['kinds'];
-  graphs: { id: string; name: string; dir: string; level?: number; folderId?: string | null; portDir?: PortLayout }[];
+  graphs: { id: string; name: string; dir: string; level?: number; folderId?: string | null; portDir?: PortLayout; edgeStyle?: EdgeStyle }[];
   folders?: { id: string; name: string; parentId: string | null }[];
   grouped?: boolean;
   /** 资源全局风格（图标/模型描述词的公共部分） */
@@ -106,6 +106,7 @@ export async function writeProject(fs: ProjectFS, project: ProjectDoc, options: 
       level: pg.level ?? 0,
       folderId: pg.folderId ?? null,
       ...(pg.portDir ? { portDir: pg.portDir } : {}),
+      ...(pg.edgeStyle ? { edgeStyle: pg.edgeStyle } : {}),
     });
     await writeGraphDir(fs, joinPath('graphs', dir), pg.graph, pg.id, pg.name, options);
   }
@@ -214,7 +215,7 @@ export async function readProject(fs: ProjectFS): Promise<ProjectDoc> {
   const kinds = project.kinds ?? {};
 
   const diskDirs = await listDirs(fs, 'graphs');
-  const order: { id: string; name: string; dir: string; level?: number; folderId?: string | null; portDir?: PortLayout }[] = [];
+  const order: { id: string; name: string; dir: string; level?: number; folderId?: string | null; portDir?: PortLayout; edgeStyle?: EdgeStyle }[] = [];
   const seen = new Set<string>();
 
   for (const entry of project.graphs) {
@@ -255,6 +256,7 @@ export async function readProject(fs: ProjectFS): Promise<ProjectDoc> {
       level: typeof entry.level === 'number' ? entry.level : 0,
       folderId: typeof entry.folderId === 'string' ? entry.folderId : null,
       portDir: entry.portDir === 'vertical' ? 'vertical' : undefined,
+      edgeStyle: entry.edgeStyle === 'straight' ? 'straight' : undefined,
     });
   }
   if (!graphs.length) throw new Error('目录项目里没有可读取的图');

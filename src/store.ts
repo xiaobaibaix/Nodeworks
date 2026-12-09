@@ -44,7 +44,7 @@ import { DiskFS } from './fs/disk';
 import { graphDirName, graphLevelFolder, hasFolderProject, nodeDirName, readProject, resourceFileName, writeNodeDir, writeProject } from './model/folder';
 import { clearFolderHandle, loadFolderHandle, saveFolderHandle } from './fs/handleStore';
 import { joinPath } from './fs/types';
-import type { Endpoint, Graph, KindDef, PortLayout, PropMeta, ResourceItem, ResourceType, UnitNode, UnitPort, UnitEdge } from './model/types';
+import type { EdgeStyle, Endpoint, Graph, KindDef, PortLayout, PropMeta, ResourceItem, ResourceType, UnitNode, UnitPort, UnitEdge } from './model/types';
 import type { SortDir } from './model/table';
 
 type ProjectUndoEntry = { label: string; project: ProjectDoc; at: number };
@@ -242,6 +242,7 @@ interface Store {
   removeProp(nodeId: string, name: string): void;
   setView(view: ViewMode): void;
   setPortDir(dir: PortLayout): void;
+  setEdgeStyle(style: EdgeStyle): void;
   setImpactOn(on: boolean): void;
   setImpactDepth(depth: number): void;
   setTableSort(key: string | null): void;
@@ -408,6 +409,11 @@ function materializeSubgraphs(doc: ProjectDoc): { doc: ProjectDoc; created: numb
 /** 当前图自己的端口排布；每张图独立，缺省横向。 */
 export function portDirOf(state: Pick<Store, 'projectGraphs' | 'activeGraphId'>): PortLayout {
   return state.projectGraphs.find((pg) => pg.id === state.activeGraphId)?.portDir ?? 'horizontal';
+}
+
+/** 当前图自己的连线样式；缺省平滑曲线。 */
+export function edgeStyleOf(state: Pick<Store, 'projectGraphs' | 'activeGraphId'>): EdgeStyle {
+  return state.projectGraphs.find((pg) => pg.id === state.activeGraphId)?.edgeStyle ?? 'smooth';
 }
 
 export const useGraph = create<Store>((set, get) => ({
@@ -1123,6 +1129,15 @@ export const useGraph = create<Store>((set, get) => ({
     const { projectGraphs, activeGraphId } = get();
     set({
       projectGraphs: projectGraphs.map((pg) => (pg.id === activeGraphId ? { ...pg, portDir: dir } : pg)),
+    });
+    saveProjectDoc(get().currentProject());
+    scheduleFolderSync();
+  },
+
+  setEdgeStyle: (style) => {
+    const { projectGraphs, activeGraphId } = get();
+    set({
+      projectGraphs: projectGraphs.map((pg) => (pg.id === activeGraphId ? { ...pg, edgeStyle: style } : pg)),
     });
     saveProjectDoc(get().currentProject());
     scheduleFolderSync();

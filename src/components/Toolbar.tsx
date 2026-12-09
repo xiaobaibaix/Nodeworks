@@ -1,7 +1,7 @@
 import { useReactFlow } from '@xyflow/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { downloadProject } from '../persistence';
-import { portDirOf, useCurrentGraph, useGraph } from '../store';
+import { edgeStyleOf, portDirOf, useCurrentGraph, useGraph } from '../store';
 
 function TIcon({ children }: { children: ReactNode }) {
   return (
@@ -218,6 +218,8 @@ export default function Toolbar() {
   const view = useGraph((s) => s.view);
   const setView = useGraph((s) => s.setView);
   const portDir = useGraph(portDirOf);
+  const edgeStyle = useGraph(edgeStyleOf);
+  const setEdgeStyle = useGraph((s) => s.setEdgeStyle);
   const setPortDir = useGraph((s) => s.setPortDir);
   const impactOn = useGraph((s) => s.impactOn);
   const setImpactOn = useGraph((s) => s.setImpactOn);
@@ -247,6 +249,13 @@ export default function Toolbar() {
           title={portDir === 'vertical' ? '端口：上下排布（点击切回左右）' : '端口：左右排布（点击切换上下）'}
         >
           {portDir === 'vertical' ? '⇅' : '⇄'}
+        </button>
+        <button
+          className={edgeStyle === 'straight' ? 'on' : ''}
+          onClick={() => setEdgeStyle(edgeStyle === 'straight' ? 'smooth' : 'straight')}
+          title={edgeStyle === 'straight' ? '连线：直线（点击切回曲线）' : '连线：曲线（点击切为直线）'}
+        >
+          {edgeStyle === 'straight' ? '／' : '⌒'}
         </button>
         <div className="view-switch" role="group" aria-label="视图">
           <button

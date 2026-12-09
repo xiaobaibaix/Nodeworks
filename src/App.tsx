@@ -31,7 +31,7 @@ import { impactOf } from './model/impact';
 import { graphAtPath } from './model/path';
 import type { Endpoint } from './model/types';
 import { orientEdge } from './model/ops';
-import { graphOf, portDirOf, useCurrentGraph, useGraph } from './store';
+import { edgeStyleOf, graphOf, portDirOf, useCurrentGraph, useGraph } from './store';
 
 const nodeTypes = { unit: UnitNode };
 
@@ -108,6 +108,7 @@ function Canvas() {
 
 
   const portDir = useGraph(portDirOf);
+  const edgeStyle = useGraph(edgeStyleOf);
   const visible = useMemo(() => visibleNodes(graph, filter), [graph, filter]);
   const visibleIds = useMemo(() => new Set(visible.map((n) => n.id)), [visible]);
   const filtering = isFiltering(filter);
@@ -257,7 +258,7 @@ function Canvas() {
         sourceHandle: o.from.port,
         targetHandle: o.to.port,
         label: e.label,
-        type: portDir === 'vertical' ? 'smoothstep' : 'default',
+        type: edgeStyle === 'straight' ? 'straight' : portDir === 'vertical' ? 'smoothstep' : 'default',
         animated: false,
         selected: selectedEdge === e.id,
         interactionWidth: 64,
@@ -272,7 +273,7 @@ function Canvas() {
       });
     }
     return list;
-  }, [graph, selectedEdge, selectedOne, filtering, visibleIds, impact, impactEdges, link, parent, preview, portDir]);
+  }, [graph, selectedEdge, selectedOne, filtering, visibleIds, impact, impactEdges, link, parent, preview, portDir, edgeStyle]);
 
   const onConnect = useCallback(
     (c: Connection) => {

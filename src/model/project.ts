@@ -1,7 +1,7 @@
 import { emptyGraph } from './ops';
 import { GraphSchema } from './schema';
 import { EMPTY_STYLE, normalizeStyle, type ProjectStyle } from './style';
-import type { Graph, KindDef, PortLayout } from './types';
+import type { EdgeStyle, Graph, KindDef, PortLayout } from './types';
 
 export interface ProjectGraph {
   id: string;
@@ -13,6 +13,8 @@ export interface ProjectGraph {
   folderId?: string | null;
   /** 这张图的端口排布方向；缺省横向。 */
   portDir?: PortLayout;
+  /** 这张图的连线样式；缺省平滑曲线。 */
+  edgeStyle?: EdgeStyle;
 }
 
 /** 图列表里的逻辑分组，可嵌套，类似文件夹。 */
@@ -274,6 +276,7 @@ export function parseProjectDoc(raw: unknown): ProjectDoc | null {
       level: typeof item.level === 'number' ? item.level : 0,
       folderId: typeof item.folderId === 'string' ? item.folderId : null,
       portDir: item.portDir === 'vertical' || item.portDir === 'horizontal' ? item.portDir : undefined,
+      edgeStyle: item.edgeStyle === 'straight' || item.edgeStyle === 'smooth' ? item.edgeStyle : undefined,
     });
   }
   return normalizeProject({

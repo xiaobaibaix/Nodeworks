@@ -32,11 +32,12 @@ describe('project 容器', () => {
     const parsed = parseProjectDoc({
       ...doc(),
       graphs: [
-        { id: 'a', name: '图 A', graph: graph('A'), portDir: 'vertical' },
+        { id: 'a', name: '图 A', graph: graph('A'), portDir: 'vertical', edgeStyle: 'straight' },
         { id: 'b', name: '图 B', graph: graph('B') },
       ],
     });
     expect(parsed?.graphs[0].portDir).toBe('vertical');
+    expect(parsed?.graphs[0].edgeStyle).toBe('straight');
     expect(parsed?.graphs[1].portDir).toBeUndefined();
   });
 

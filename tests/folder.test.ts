@@ -79,10 +79,11 @@ describe('目录项目：扫描与序列化', () => {
   it('每张图的端口方向随 project.json 写出并读回', async () => {
     const fs = new MemoryFS();
     const doc = project();
-    doc.graphs[0] = { ...doc.graphs[0], portDir: 'vertical' };
+    doc.graphs[0] = { ...doc.graphs[0], portDir: 'vertical', edgeStyle: 'straight' };
     await writeProject(fs, doc);
     const back = await readProject(fs);
     expect(back.graphs[0].portDir).toBe('vertical');
+    expect(back.graphs[0].edgeStyle).toBe('straight');
   });
 
   it('提供 readResource 时把资源字节写进节点 resources/ 并记录 file', async () => {
