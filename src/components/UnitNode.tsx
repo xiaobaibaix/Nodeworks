@@ -141,8 +141,24 @@ export default function UnitNode({ id, data, selected }: NodeProps) {
   }, [id, portKey, portDir, updateNodeInternals]);
   return (
     <div
-      className={`unit-node${selected ? ' is-selected' : ''}${dimmed ? ' is-dim' : ''}${matched ? ' is-match' : ''}${impact ? ' is-impact' : ''}${hot ? ' is-hot' : ''}${missingLink ? ' is-missing' : ''}`}
+      className={`unit-node${vertical ? ' is-vertical' : ''}${selected ? ' is-selected' : ''}${dimmed ? ' is-dim' : ''}${matched ? ' is-match' : ''}${impact ? ' is-impact' : ''}${hot ? ' is-hot' : ''}${missingLink ? ' is-missing' : ''}`}
     >
+      {vertical && (
+        <div className="unit-ports vertical in">
+          {ins.map((port) => (
+            <div className={`unit-port${hotPorts.includes(port.id) ? ' is-hot' : ''}`} key={port.id}>
+              <Handle
+                type="target"
+                position={Position.Top}
+                id={port.id}
+                className={`unit-handle${hotPorts.includes(port.id) ? ' is-hot' : ''}`}
+              />
+              <span>{port.label}</span>
+            </div>
+          ))}
+          {ins.length === 0 && <div className="unit-empty">无输入</div>}
+        </div>
+      )}
       <div className="unit-head">
         {iconUrl && <img className="unit-icon" src={iconUrl} alt="" draggable={false} />}
         <span className="unit-kind">{node.kind || 'unit'}</span>
@@ -221,22 +237,6 @@ export default function UnitNode({ id, data, selected }: NodeProps) {
             <span className="unit-subgraph-empty">空子图</span>
           )}
           <span className="unit-subgraph-tag">子图 · {subgraph.nodes.length}</span>
-        </div>
-      )}
-      {vertical && (
-        <div className="unit-ports vertical in">
-          {ins.map((port) => (
-            <div className={`unit-port${hotPorts.includes(port.id) ? ' is-hot' : ''}`} key={port.id}>
-              <Handle
-                type="target"
-                position={Position.Top}
-                id={port.id}
-                className={`unit-handle${hotPorts.includes(port.id) ? ' is-hot' : ''}`}
-              />
-              <span>{port.label}</span>
-            </div>
-          ))}
-          {ins.length === 0 && <div className="unit-empty">无输入</div>}
         </div>
       )}
       <div className="unit-props">

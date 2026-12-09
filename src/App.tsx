@@ -3,6 +3,7 @@ import {
   Background, Controls, MiniMap, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, useStoreApi,
   type Connection, type Edge, type EdgeChange, type Node, type NodeChange,
 } from '@xyflow/react';
+import BlueprintEdge from './components/BlueprintEdge';
 import Breadcrumbs from './components/Breadcrumbs';
 import CommandPalette from './components/CommandPalette';
 import CrossLinkDialog from './components/CrossLinkDialog';
@@ -34,6 +35,7 @@ import { orientEdge } from './model/ops';
 import { edgeStyleOf, graphOf, portDirOf, useCurrentGraph, useGraph } from './store';
 
 const nodeTypes = { unit: UnitNode };
+const EDGE_TYPES = { blueprint: BlueprintEdge };
 
 const LAYOUT_KEY = 'nodeworks.layout.v1';
 const DEFAULT_LEFT = 232;
@@ -258,7 +260,7 @@ function Canvas() {
         sourceHandle: o.from.port,
         targetHandle: o.to.port,
         label: e.label,
-        type: edgeStyle === 'straight' ? 'straight' : portDir === 'vertical' ? 'smoothstep' : 'default',
+        type: edgeStyle === 'straight' ? 'straight' : 'blueprint',
         animated: false,
         selected: selectedEdge === e.id,
         interactionWidth: 64,
@@ -532,6 +534,7 @@ function Canvas() {
       nodes={nodes}
       edges={edges}
       nodeTypes={nodeTypes}
+      edgeTypes={EDGE_TYPES}
       colorMode="dark"
       onConnect={onConnect}
       connectionRadius={44}

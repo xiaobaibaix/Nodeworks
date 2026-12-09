@@ -1954,13 +1954,13 @@ button.danger:hover:not(:disabled) { background: #2a1518; border-color: #7f3a3a;
   flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
   gap: 6px;
-  padding: 6px 10px;
+  padding: 9px 10px 3px;
 }
-.unit-ports.vertical.out { justify-content: flex-end; }
-.unit-ports.vertical.in { margin-top: 6px; }
-.unit-ports.vertical.out { margin-bottom: 2px; }
+.unit-ports.vertical.in { margin-top: 0; }
+.unit-node.is-vertical .unit-head { padding-top: 3px; }
+.unit-ports.vertical.out { justify-content: center; padding: 3px 10px 9px; margin-bottom: 0; }
 
 .unit-ports.vertical .unit-port {
   height: 24px;
