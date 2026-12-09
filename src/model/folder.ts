@@ -79,6 +79,22 @@ export interface WriteOptions {
    * 返回 null 表示这次拿不到，保留已有文件；不传则只写 JSON（快速自动同步）。
    */
   readResource?: (node: UnitNode, resource: ResourceItem) => Promise<Uint8Array | null>;
+  /** 只写这些图的内容（其余只更新索引）；不传表示整份重写。 */
+  graphs?: ReadonlySet<string>;
+}
+
+/** 比较两份项目，找出内容或元数据变过的图，供增量写盘使用；prev 为空返回 undefined（整份写）。 */
+export function changedGraphIds(prev: ProjectDoc | null, next: ProjectDoc): ReadonlySet<string> | undefined {
+  if (!prev) return undefined;
+  const old = new Map(prev.graphs.map((pg) => [pg.id, pg]));
+  const ids = new Set<string>();
+  for (const pg of next.graphs) {
+    const before = old.get(pg.id);
+    if (!before || before.graph !== pg.graph || before.name !== pg.name || before.level !== pg.level || before.folderId !== pg.folderId) {
+      ids.add(pg.id);
+    }
+  }
+  return ids;
 }
 
 /** 节点文件夹内的资源文件名：id 前缀保证唯一，后缀保留扩展名。 */
@@ -108,6 +124,7 @@ export async function writeProject(fs: ProjectFS, project: ProjectDoc, options: 
       ...(pg.portDir ? { portDir: pg.portDir } : {}),
       ...(pg.edgeStyle ? { edgeStyle: pg.edgeStyle } : {}),
     });
+    if (options.graphs && !options.graphs.has(pg.id)) continue;
     await writeGraphDir(fs, joinPath('graphs', dir), pg.graph, pg.id, pg.name, options);
   }
 
@@ -209,7 +226,26 @@ export async function writeNodeDir(
 }
 
 /** 从目录读回项目；节点/图的 id 以 JSON 为准，文件夹名只是给人看的。 */
+type Limit = <T>(task: () => Promise<T>) => Promise<T>;
+
+/** 目录项目动辄上千个 node.json，限流并发读，避免串行等待。 */
+function createLimit(max: number): Limit {
+  let active = 0;
+  const queue: (() => void)[] = [];
+  return async function run<T>(task: () => Promise<T>): Promise<T> {
+    if (active >= max) await new Promise<void>((resolve) => queue.push(resolve));
+    active++;
+    try {
+      return await task();
+    } finally {
+      active--;
+      queue.shift()?.();
+    }
+  };
+}
+
 export async function readProject(fs: ProjectFS): Promise<ProjectDoc> {
+  const limit = createLimit(24);
   const project = await readProjectFile(fs);
   if (!project) throw new Error(`不是目录项目：缺少 ${PROJECT_FILE}`);
   const kinds = project.kinds ?? {};
@@ -246,8 +282,12 @@ export async function readProject(fs: ProjectFS): Promise<ProjectDoc> {
   }
 
   const graphs: ProjectGraph[] = [];
-  for (const entry of order) {
-    const read = await readGraphDir(fs, joinPath('graphs', entry.dir), kinds);
+  const reads = await Promise.all(
+    order.map((entry) => readGraphDir(fs, joinPath('graphs', entry.dir), kinds, limit)),
+  );
+  for (let i = 0; i < order.length; i++) {
+    const entry = order[i];
+    const read = reads[i];
     if (!read) continue;
     graphs.push({
       id: entry.id || read.id,
@@ -303,8 +343,9 @@ async function readGraphDir(
   fs: ProjectFS,
   dir: string,
   kinds: Graph['kinds'],
+  limit: Limit = createLimit(24),
 ): Promise<{ id: string; name: string; graph: Graph } | null> {
-  const text = await fs.readText(joinPath(dir, GRAPH_FILE));
+  const text = await limit(() => fs.readText(joinPath(dir, GRAPH_FILE)));
   if (!text) return null;
   let raw: Partial<GraphFile>;
   try {
@@ -316,11 +357,14 @@ async function readGraphDir(
   const nodes: UnitNode[] = [];
   const rank = new Map((raw.nodeOrder ?? []).map((id, index) => [id, index]));
 
-  for (const entry of await listDirs(fs, nodesDir)) {
-    const nodeDir = joinPath(nodesDir, entry.name);
-    const node = await readNodeDir(fs, nodeDir, entry.name, kinds);
-    if (node) nodes.push(node);
-  }
+  const entries = await limit(() => listDirs(fs, nodesDir));
+  const readNodes = await Promise.all(
+    entries.map((entry) => {
+      const nodeDir = joinPath(nodesDir, entry.name);
+      return readNodeDir(fs, nodeDir, entry.name, kinds, limit);
+    }),
+  );
+  for (const node of readNodes) if (node) nodes.push(node);
   nodes.sort((a, b) => {
     const ra = rank.get(a.id) ?? Number.MAX_SAFE_INTEGER;
     const rb = rank.get(b.id) ?? Number.MAX_SAFE_INTEGER;
@@ -345,8 +389,9 @@ async function readNodeDir(
   dir: string,
   dirName: string,
   kinds: Graph['kinds'],
+  limit: Limit = createLimit(24),
 ): Promise<UnitNode | null> {
-  const text = await fs.readText(joinPath(dir, NODE_FILE));
+  const text = await limit(() => fs.readText(joinPath(dir, NODE_FILE)));
   if (!text) return null;
   let raw: Partial<UnitNode>;
   try {
@@ -369,8 +414,8 @@ async function readNodeDir(
   };
 
   const subDir = joinPath(dir, SUBGRAPH_DIR);
-  if (await fs.exists(joinPath(subDir, GRAPH_FILE))) {
-    const sub = await readGraphDir(fs, subDir, kinds);
+  if (await limit(() => fs.exists(joinPath(subDir, GRAPH_FILE)))) {
+    const sub = await readGraphDir(fs, subDir, kinds, limit);
     if (sub) node.subgraph = sub.graph;
   }
   return node;

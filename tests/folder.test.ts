@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryFS } from '../src/fs/memory';
 import { joinPath } from '../src/fs/types';
-import { graphDirName, graphLevelFolder, nodeDirName, readProject, resourceFileName, writeNodeDir, writeProject } from '../src/model/folder';
+import { changedGraphIds, graphDirName, graphLevelFolder, nodeDirName, readProject, resourceFileName, writeNodeDir, writeProject } from '../src/model/folder';
 import { RESOURCES_DIR } from '../src/model/folder';
 import { addFolder, addGraph, projectFromGraph } from '../src/model/project';
 import { normalizeStyle } from '../src/model/style';
@@ -74,6 +74,15 @@ describe('目录项目：扫描与序列化', () => {
     expect(line.subgraphMap?.n_line_in).toEqual({ node: 'n_inner', port: 'n_inner_in' });
     expect(g.nodes.find((n) => n.id === 'n_ingot')!.resources?.[0].label).toBe('图标');
     expect(g.kinds.item.name).toBe('物品');
+  });
+
+  it('changedGraphIds 只标出内容变过的图', async () => {
+    const doc = project();
+    doc.graphs.push({ ...doc.graphs[0], id: 'g2', name: '第二张' });
+    const next = { ...doc, graphs: doc.graphs.map((pg) => (pg.id === 'g2' ? { ...pg, name: '改名' } : pg)) };
+    const changed = changedGraphIds(doc, next);
+    expect([...(changed ?? [])]).toEqual(['g2']);
+    expect(changedGraphIds(null, next)).toBeUndefined();
   });
 
   it('每张图的端口方向随 project.json 写出并读回', async () => {

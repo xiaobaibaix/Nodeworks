@@ -20,7 +20,7 @@ import {
   switchGraph, type ProjectDoc,
 } from '../src/model/project';
 import { GraphSchema } from '../src/model/schema';
-import { graphDirName, nodeDirName, readProject, resourceFileName, writeProject } from '../src/model/folder';
+import { changedGraphIds, graphDirName, nodeDirName, readProject, resourceFileName, writeProject } from '../src/model/folder';
 import { NodeFS } from './node-fs';
 import type { Endpoint, Graph, PropBag, PropMeta, ResourceItem, UnitNode } from '../src/model/types';
 
@@ -121,7 +121,8 @@ function emptyGraphOf(): Graph {
 
 async function persist(next: ProjectDoc): Promise<void> {
   if (FOLDER_MODE) {
-    await writeProject(new NodeFS(FILE), next);
+    // 只重写内容变化的图：大项目 458 图时全量写要 1.1s，单图写约 4ms
+    await writeProject(new NodeFS(FILE), next, { graphs: changedGraphIds(doc, next) });
   } else {
     mkdirSync(dirname(FILE), { recursive: true });
     writeFileSync(FILE, `${JSON.stringify(next, null, 2)}\n`, 'utf8');

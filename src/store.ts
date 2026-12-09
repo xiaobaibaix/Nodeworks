@@ -41,7 +41,7 @@ import {
 } from './model/providers';
 import { loadCached, loadProject, pickGraphFile, saveCached, saveProject as saveProjectDoc } from './persistence';
 import { DiskFS } from './fs/disk';
-import { graphDirName, graphLevelFolder, hasFolderProject, nodeDirName, readProject, resourceFileName, writeNodeDir, writeProject } from './model/folder';
+import { changedGraphIds, graphDirName, graphLevelFolder, hasFolderProject, nodeDirName, readProject, resourceFileName, writeNodeDir, writeProject } from './model/folder';
 import { clearFolderHandle, loadFolderHandle, saveFolderHandle } from './fs/handleStore';
 import { joinPath } from './fs/types';
 import type { EdgeStyle, Endpoint, Graph, KindDef, PortLayout, PropMeta, ResourceItem, ResourceType, UnitNode, UnitPort, UnitEdge } from './model/types';
@@ -92,7 +92,18 @@ async function flushFolderSync(): Promise<void> {
   }
   folderSyncRunning = true;
   try {
-    await writeProject(new DiskFS(folderHandle), useGraph.getState().currentProject());
+    const project = useGraph.getState().currentProject();
+    // 外部（AI/编辑器）刚改过磁盘：先别用本地状态覆盖，改为重新载入
+    const diskRaw = await readProjectJsonRaw();
+    if (folderWatchRaw != null && diskRaw != null && diskRaw !== folderWatchRaw) {
+      folderWatchRaw = diskRaw;
+      void useGraph.getState().reloadFolder(true);
+      return;
+    }
+    await writeProject(new DiskFS(folderHandle), project, { graphs: changedGraphIds(lastWrittenProject, project) });
+    lastWrittenProject = project;
+    // 写完后以本地内容作为基线，之后外部改动仍能被比对出来
+    folderWatchRaw = await readProjectJsonRaw();
   } catch (error) {
     useGraph.getState().toastOf(`目录同步失败：${error instanceof Error ? error.message : String(error)}`);
   } finally {
@@ -101,6 +112,51 @@ async function flushFolderSync(): Promise<void> {
       folderSyncQueued = false;
       scheduleFolderSync();
     }
+  }
+}
+
+let lastWrittenProject: ProjectDoc | null = null;
+let folderWatchTimer: ReturnType<typeof setInterval> | null = null;
+let folderWatchRaw: string | null = null;
+let folderReloading = false;
+
+async function readProjectJsonRaw(): Promise<string | null> {
+  if (!folderHandle) return null;
+  try {
+    const fh = await folderHandle.getFileHandle('project.json');
+    return await (await fh.getFile()).text();
+  } catch {
+    return null;
+  }
+}
+
+/** 定时比对 project.json，发现外部（AI / 编辑器）写入就静默重载。 */
+function startFolderWatch(): void {
+  if (folderWatchTimer) return;
+  folderWatchTimer = setInterval(() => void checkFolderChanges(), 1200);
+}
+
+function stopFolderWatch(): void {
+  if (folderWatchTimer) clearInterval(folderWatchTimer);
+  folderWatchTimer = null;
+  folderWatchRaw = null;
+}
+
+async function checkFolderChanges(): Promise<void> {
+  if (!folderHandle || folderReloading || folderSyncTimer || folderSyncRunning) return;
+  const raw = await readProjectJsonRaw();
+  if (raw == null) return;
+  if (folderWatchRaw == null) {
+    folderWatchRaw = raw;
+    return;
+  }
+  if (raw === folderWatchRaw) return;
+  folderWatchRaw = raw;
+  folderReloading = true;
+  try {
+    await useGraph.getState().reloadFolder(true);
+  } finally {
+    folderReloading = false;
   }
 }
 
@@ -308,7 +364,7 @@ interface Store {
   unbindFolder(): void;
   /** 直接用一个已拿到的目录句柄打开项目（拖拽/选择器共用）。 */
   openDirectory(handle: FileSystemDirectoryHandle): Promise<void>;
-  reloadFolder(): Promise<void>;
+  reloadFolder(silent?: boolean): Promise<void>;
   readFolderAsset(nodeId: string, resource: ResourceItem): Promise<Blob | null>;
   folderAssetPath(nodeId: string, resource: ResourceItem): string | null;
   exportNode(): Promise<void>;
@@ -381,6 +437,9 @@ async function restoreFolder() {
       projectStyle: project.style ?? { ...EMPTY_STYLE },
       folderName: handle.name,
     });
+    lastWrittenProject = project;
+    folderWatchRaw = await readProjectJsonRaw();
+    startFolderWatch();
   } catch {
     /* 目录不存在或结构变了：保持单文件状态 */
   }
@@ -2221,8 +2280,10 @@ export const useGraph = create<Store>((set, get) => ({
       });
       folderHandle = handle;
       projectFileHandle = null;
+      lastWrittenProject = project;
+      folderWatchRaw = await readProjectJsonRaw();
       void saveFolderHandle(handle);
-      scheduleFolderSync();
+      startFolderWatch();
     } catch (error) {
       const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
       console.error('openDirectory failed', error);
@@ -2230,23 +2291,35 @@ export const useGraph = create<Store>((set, get) => ({
     }
   },
 
-  reloadFolder: async () => {
+  reloadFolder: async (silent = false) => {
     if (!folderHandle) {
-      get().toastOf('还没有绑定目录');
+      if (!silent) get().toastOf('还没有绑定目录');
       return;
     }
     try {
       const project = await readProject(new DiskFS(folderHandle));
-      get().load(projectActiveGraph(project).graph);
+      const active = projectActiveGraph(project);
       set({
-        graph: projectActiveGraph(project).graph,
+        graph: active.graph,
         projectGraphs: project.graphs,
         folders: project.folders ?? [],
-        activeGraphId: project.active,
+        activeGraphId: active.id,
         projectStyle: project.style ?? { ...EMPTY_STYLE },
-        toast: '已从目录重新载入',
+        past: [],
+        future: [],
+        projPast: [],
+        projFuture: [],
+        selectedNodes: [],
+        selectedEdge: null,
+        pendingPort: null,
+        path: [],
+        preview: false,
+        folderName: folderHandle.name,
+        folderError: null,
+        toast: silent ? '已同步外部修改' : '已从目录重新载入',
       });
-      scheduleFolderSync();
+      lastWrittenProject = project;
+      folderWatchRaw = await readProjectJsonRaw();
     } catch (error) {
       get().toastOf(`重新载入失败：${error instanceof Error ? error.message : String(error)}`);
     }
@@ -2348,6 +2421,7 @@ export const useGraph = create<Store>((set, get) => ({
   },
 
   unbindFolder: () => {
+    stopFolderWatch();
     folderHandle = null;
     projectFileHandle = null;
     void clearFolderHandle();

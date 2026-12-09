@@ -326,6 +326,11 @@ export default function Toolbar() {
             },
           ]}
         />
+        {folderName ? (
+          <IconButton tip={`重新载入目录「${folderName}」（同步 AI/外部修改）`} onClick={() => void useGraph.getState().reloadFolder()}>
+            ↻
+          </IconButton>
+        ) : null}
         <span className="sep" />
         <IconButton className="quiet" tip="资源全局风格…" onClick={() => openStyle(true)}>
           <IconPalette />
