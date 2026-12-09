@@ -31,7 +31,7 @@ import { impactOf } from './model/impact';
 import { graphAtPath } from './model/path';
 import type { Endpoint } from './model/types';
 import { orientEdge } from './model/ops';
-import { graphOf, useCurrentGraph, useGraph } from './store';
+import { graphOf, portDirOf, useCurrentGraph, useGraph } from './store';
 
 const nodeTypes = { unit: UnitNode };
 
@@ -107,7 +107,7 @@ function Canvas() {
   const [measuredVersion, bumpMeasured] = useReducer((n: number) => n + 1, 0);
 
 
-  const portDir = useGraph((s) => s.portDir);
+  const portDir = useGraph(portDirOf);
   const visible = useMemo(() => visibleNodes(graph, filter), [graph, filter]);
   const visibleIds = useMemo(() => new Set(visible.map((n) => n.id)), [visible]);
   const filtering = isFiltering(filter);

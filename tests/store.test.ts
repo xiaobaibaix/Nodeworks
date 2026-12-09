@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createEdge, createNode, createPort } from '../src/model/ops';
 import type { Graph, UnitNode } from '../src/model/types';
-import { useGraph } from '../src/store';
+import { portDirOf, useGraph } from '../src/store';
 import { resetStore } from './helpers';
 
 function setGraph(graph: Graph): void {
@@ -425,6 +425,16 @@ describe('多图容器', () => {
 
     useGraph.getState().switchGraph('a');
     expect(useGraph.getState().graph.nodes).toHaveLength(2);
+  });
+
+  it('端口方向是每张图自己的设置', () => {
+    seedProject();
+    useGraph.getState().setPortDir('vertical');
+    expect(portDirOf(useGraph.getState())).toBe('vertical');
+    useGraph.getState().switchGraph('b');
+    expect(portDirOf(useGraph.getState())).toBe('horizontal');
+    useGraph.getState().switchGraph('a');
+    expect(portDirOf(useGraph.getState())).toBe('vertical');
   });
 
   it('新建图会带上并共享 kinds', () => {

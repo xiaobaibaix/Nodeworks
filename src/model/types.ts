@@ -1,4 +1,7 @@
 export type PortDir = 'in' | 'out';
+
+/** 端口在卡片上的排布方向：左右或上下（每张图各自设置）。 */
+export type PortLayout = 'horizontal' | 'vertical';
 export type PortCapacity = 'one' | 'many';
 
 export interface PropMeta {

@@ -1,7 +1,7 @@
 import { useReactFlow } from '@xyflow/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { downloadProject } from '../persistence';
-import { useCurrentGraph, useGraph } from '../store';
+import { portDirOf, useCurrentGraph, useGraph } from '../store';
 
 function TIcon({ children }: { children: ReactNode }) {
   return (
@@ -217,7 +217,7 @@ export default function Toolbar() {
   const setLanesOn = useGraph((s) => s.setLanesOn);
   const view = useGraph((s) => s.view);
   const setView = useGraph((s) => s.setView);
-  const portDir = useGraph((s) => s.portDir);
+  const portDir = useGraph(portDirOf);
   const setPortDir = useGraph((s) => s.setPortDir);
   const impactOn = useGraph((s) => s.impactOn);
   const setImpactOn = useGraph((s) => s.setImpactOn);

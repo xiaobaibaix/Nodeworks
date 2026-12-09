@@ -44,7 +44,7 @@ import { DiskFS } from './fs/disk';
 import { graphDirName, graphLevelFolder, hasFolderProject, nodeDirName, readProject, resourceFileName, writeNodeDir, writeProject } from './model/folder';
 import { clearFolderHandle, loadFolderHandle, saveFolderHandle } from './fs/handleStore';
 import { joinPath } from './fs/types';
-import type { Endpoint, Graph, KindDef, PropMeta, ResourceItem, ResourceType, UnitNode, UnitPort, UnitEdge } from './model/types';
+import type { Endpoint, Graph, KindDef, PortLayout, PropMeta, ResourceItem, ResourceType, UnitNode, UnitPort, UnitEdge } from './model/types';
 import type { SortDir } from './model/table';
 
 type ProjectUndoEntry = { label: string; project: ProjectDoc; at: number };
@@ -63,7 +63,7 @@ function findResourceDeep(node: UnitNode | undefined, id: string): ResourceItem 
   return walk(node.resources);
 }
 
-export type PortDir = 'horizontal' | 'vertical';
+
 
 export type ViewMode = 'graph' | 'table';
 
@@ -132,8 +132,6 @@ interface Store {
   preview: boolean;
   /** 图 / 表格两种投影 */
   view: ViewMode;
-  /** 节点端口的排布方向：左右（横向）或上下（竖向） */
-  portDir: PortDir;
   /** 影响面只读高亮开关 */
   impactOn: boolean;
   impactDepth: number;
@@ -243,7 +241,7 @@ interface Store {
   setPropMany(ids: string[], name: string, type: string, value: unknown): void;
   removeProp(nodeId: string, name: string): void;
   setView(view: ViewMode): void;
-  setPortDir(dir: PortDir): void;
+  setPortDir(dir: PortLayout): void;
   setImpactOn(on: boolean): void;
   setImpactDepth(depth: number): void;
   setTableSort(key: string | null): void;
@@ -407,6 +405,11 @@ function materializeSubgraphs(doc: ProjectDoc): { doc: ProjectDoc; created: numb
   return { doc: { ...doc, graphs: [...graphs, ...extra] }, created: extra.length };
 }
 
+/** 当前图自己的端口排布；每张图独立，缺省横向。 */
+export function portDirOf(state: Pick<Store, 'projectGraphs' | 'activeGraphId'>): PortLayout {
+  return state.projectGraphs.find((pg) => pg.id === state.activeGraphId)?.portDir ?? 'horizontal';
+}
+
 export const useGraph = create<Store>((set, get) => ({
   graph: { version: 1, nodes: [], edges: [], kinds: {} },
   past: [],
@@ -423,13 +426,6 @@ export const useGraph = create<Store>((set, get) => ({
   path: [],
   preview: false,
   view: 'graph',
-  portDir: (() => {
-    try {
-      return localStorage.getItem('nodeworks.portdir.v1') === 'vertical' ? 'vertical' : 'horizontal';
-    } catch {
-      return 'horizontal';
-    }
-  })(),
   impactOn: false,
   impactDepth: 2,
   lanesOn: false,
@@ -1124,12 +1120,12 @@ export const useGraph = create<Store>((set, get) => ({
   setView: (view) => set({ view }),
 
   setPortDir: (dir) => {
-    set({ portDir: dir });
-    try {
-      localStorage.setItem('nodeworks.portdir.v1', dir);
-    } catch {
-      /* 隐私模式忽略 */
-    }
+    const { projectGraphs, activeGraphId } = get();
+    set({
+      projectGraphs: projectGraphs.map((pg) => (pg.id === activeGraphId ? { ...pg, portDir: dir } : pg)),
+    });
+    saveProjectDoc(get().currentProject());
+    scheduleFolderSync();
   },
 
   setImpactOn: (on) => set({ impactOn: on }),

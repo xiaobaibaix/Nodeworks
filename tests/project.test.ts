@@ -28,6 +28,18 @@ function doc(): ProjectDoc {
 }
 
 describe('project 容器', () => {
+  it('parseProjectDoc 保留每张图的端口方向', () => {
+    const parsed = parseProjectDoc({
+      ...doc(),
+      graphs: [
+        { id: 'a', name: '图 A', graph: graph('A'), portDir: 'vertical' },
+        { id: 'b', name: '图 B', graph: graph('B') },
+      ],
+    });
+    expect(parsed?.graphs[0].portDir).toBe('vertical');
+    expect(parsed?.graphs[1].portDir).toBeUndefined();
+  });
+
   it('projectFromGraph 的 active 与唯一图 id 一致', () => {
     const project = projectFromGraph(graph('X'), '主图');
     expect(project.graphs).toHaveLength(1);

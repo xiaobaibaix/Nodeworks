@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
 import { miniPreview } from '../model/preview';
 import type { ResourceItem, UnitNode as UnitNodeModel } from '../model/types';
-import { useGraph } from '../store';
+import { portDirOf, useGraph } from '../store';
 
 /** 卡片图标：标成 icon 槽或名称/路径含「图标/icon」的图片资源。 */
 function iconOf(node: UnitNodeModel): ResourceItem | null {
@@ -133,7 +133,7 @@ export default function UnitNode({ id, data, selected }: NodeProps) {
   // 端口增删后强制 React Flow 重新量 handle 位置。尺寸变化通常会自动触发，
   // 但同名高度（例如替换端口）时可能不触发，边就会因找不到 handle 而整条不画。
   const updateNodeInternals = useUpdateNodeInternals();
-  const portDir = useGraph((s) => s.portDir);
+  const portDir = useGraph(portDirOf);
   const vertical = portDir === 'vertical';
   const portKey = node.ports.map((p) => `${p.id}:${p.dir}`).join(',');
   useEffect(() => {
