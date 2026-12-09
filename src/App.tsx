@@ -106,6 +106,8 @@ function Canvas() {
   const measured = useRef<Record<string, { width: number; height: number }>>({});
   const [measuredVersion, bumpMeasured] = useReducer((n: number) => n + 1, 0);
 
+
+  const portDir = useGraph((s) => s.portDir);
   const visible = useMemo(() => visibleNodes(graph, filter), [graph, filter]);
   const visibleIds = useMemo(() => new Set(visible.map((n) => n.id)), [visible]);
   const filtering = isFiltering(filter);
@@ -255,7 +257,7 @@ function Canvas() {
         sourceHandle: o.from.port,
         targetHandle: o.to.port,
         label: e.label,
-        type: 'default',
+        type: portDir === 'vertical' ? 'smoothstep' : 'default',
         animated: false,
         selected: selectedEdge === e.id,
         interactionWidth: 64,
@@ -270,7 +272,7 @@ function Canvas() {
       });
     }
     return list;
-  }, [graph, selectedEdge, selectedOne, filtering, visibleIds, impact, impactEdges, link, parent, preview]);
+  }, [graph, selectedEdge, selectedOne, filtering, visibleIds, impact, impactEdges, link, parent, preview, portDir]);
 
   const onConnect = useCallback(
     (c: Connection) => {

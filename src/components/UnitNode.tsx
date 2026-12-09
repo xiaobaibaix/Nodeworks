@@ -133,10 +133,12 @@ export default function UnitNode({ id, data, selected }: NodeProps) {
   // 端口增删后强制 React Flow 重新量 handle 位置。尺寸变化通常会自动触发，
   // 但同名高度（例如替换端口）时可能不触发，边就会因找不到 handle 而整条不画。
   const updateNodeInternals = useUpdateNodeInternals();
+  const portDir = useGraph((s) => s.portDir);
+  const vertical = portDir === 'vertical';
   const portKey = node.ports.map((p) => `${p.id}:${p.dir}`).join(',');
   useEffect(() => {
     updateNodeInternals(id);
-  }, [id, portKey, updateNodeInternals]);
+  }, [id, portKey, portDir, updateNodeInternals]);
   return (
     <div
       className={`unit-node${selected ? ' is-selected' : ''}${dimmed ? ' is-dim' : ''}${matched ? ' is-match' : ''}${impact ? ' is-impact' : ''}${hot ? ' is-hot' : ''}${missingLink ? ' is-missing' : ''}`}
@@ -221,6 +223,22 @@ export default function UnitNode({ id, data, selected }: NodeProps) {
           <span className="unit-subgraph-tag">子图 · {subgraph.nodes.length}</span>
         </div>
       )}
+      {vertical && (
+        <div className="unit-ports vertical in">
+          {ins.map((port) => (
+            <div className={`unit-port${hotPorts.includes(port.id) ? ' is-hot' : ''}`} key={port.id}>
+              <Handle
+                type="target"
+                position={Position.Top}
+                id={port.id}
+                className={`unit-handle${hotPorts.includes(port.id) ? ' is-hot' : ''}`}
+              />
+              <span>{port.label}</span>
+            </div>
+          ))}
+          {ins.length === 0 && <div className="unit-empty">无输入</div>}
+        </div>
+      )}
       <div className="unit-props">
         {props.length === 0 && <div className="unit-empty">无属性</div>}
         {props.slice(0, 6).map(([key, meta]) => (
@@ -231,24 +249,51 @@ export default function UnitNode({ id, data, selected }: NodeProps) {
         ))}
         {props.length > 6 && <div className="unit-empty">+{props.length - 6} 项</div>}
       </div>
-      <div className="unit-ports">
-        <div className="unit-port-col">
-          {ins.map((port) => (
-            <div className={`unit-port${hotPorts.includes(port.id) ? ' is-hot' : ''}`} key={port.id}>
-              <Handle type="target" position={Position.Left} id={port.id} className={`unit-handle${hotPorts.includes(port.id) ? ' is-hot' : ''}`} />
-              <span>{port.label}</span>
-            </div>
-          ))}
-        </div>
-        <div className="unit-port-col out">
+      {vertical ? (
+        <div className="unit-ports vertical out">
           {outs.map((port) => (
             <div className={`unit-port${hotPorts.includes(port.id) ? ' is-hot' : ''}`} key={port.id}>
               <span>{port.label}</span>
-              <Handle type="source" position={Position.Right} id={port.id} className={`unit-handle${hotPorts.includes(port.id) ? ' is-hot' : ''}`} />
+              <Handle
+                type="source"
+                position={Position.Bottom}
+                id={port.id}
+                className={`unit-handle${hotPorts.includes(port.id) ? ' is-hot' : ''}`}
+              />
             </div>
           ))}
+          {outs.length === 0 && <div className="unit-empty">无输出</div>}
         </div>
-      </div>
+      ) : (
+        <div className="unit-ports">
+          <div className="unit-port-col">
+            {ins.map((port) => (
+              <div className={`unit-port${hotPorts.includes(port.id) ? ' is-hot' : ''}`} key={port.id}>
+                <Handle
+                  type="target"
+                  position={Position.Left}
+                  id={port.id}
+                  className={`unit-handle${hotPorts.includes(port.id) ? ' is-hot' : ''}`}
+                />
+                <span>{port.label}</span>
+              </div>
+            ))}
+          </div>
+          <div className="unit-port-col out">
+            {outs.map((port) => (
+              <div className={`unit-port${hotPorts.includes(port.id) ? ' is-hot' : ''}`} key={port.id}>
+                <span>{port.label}</span>
+                <Handle
+                  type="source"
+                  position={Position.Right}
+                  id={port.id}
+                  className={`unit-handle${hotPorts.includes(port.id) ? ' is-hot' : ''}`}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

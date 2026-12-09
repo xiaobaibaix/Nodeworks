@@ -63,6 +63,8 @@ function findResourceDeep(node: UnitNode | undefined, id: string): ResourceItem 
   return walk(node.resources);
 }
 
+export type PortDir = 'horizontal' | 'vertical';
+
 export type ViewMode = 'graph' | 'table';
 
 /** 目录项目绑定：句柄只在会话内保存，重新打开应用需再选一次目录。 */
@@ -130,6 +132,8 @@ interface Store {
   preview: boolean;
   /** 图 / 表格两种投影 */
   view: ViewMode;
+  /** 节点端口的排布方向：左右（横向）或上下（竖向） */
+  portDir: PortDir;
   /** 影响面只读高亮开关 */
   impactOn: boolean;
   impactDepth: number;
@@ -239,6 +243,7 @@ interface Store {
   setPropMany(ids: string[], name: string, type: string, value: unknown): void;
   removeProp(nodeId: string, name: string): void;
   setView(view: ViewMode): void;
+  setPortDir(dir: PortDir): void;
   setImpactOn(on: boolean): void;
   setImpactDepth(depth: number): void;
   setTableSort(key: string | null): void;
@@ -418,6 +423,13 @@ export const useGraph = create<Store>((set, get) => ({
   path: [],
   preview: false,
   view: 'graph',
+  portDir: (() => {
+    try {
+      return localStorage.getItem('nodeworks.portdir.v1') === 'vertical' ? 'vertical' : 'horizontal';
+    } catch {
+      return 'horizontal';
+    }
+  })(),
   impactOn: false,
   impactDepth: 2,
   lanesOn: false,
@@ -1110,6 +1122,15 @@ export const useGraph = create<Store>((set, get) => ({
   },
 
   setView: (view) => set({ view }),
+
+  setPortDir: (dir) => {
+    set({ portDir: dir });
+    try {
+      localStorage.setItem('nodeworks.portdir.v1', dir);
+    } catch {
+      /* 隐私模式忽略 */
+    }
+  },
 
   setImpactOn: (on) => set({ impactOn: on }),
 

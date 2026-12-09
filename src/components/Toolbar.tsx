@@ -217,6 +217,8 @@ export default function Toolbar() {
   const setLanesOn = useGraph((s) => s.setLanesOn);
   const view = useGraph((s) => s.view);
   const setView = useGraph((s) => s.setView);
+  const portDir = useGraph((s) => s.portDir);
+  const setPortDir = useGraph((s) => s.setPortDir);
   const impactOn = useGraph((s) => s.impactOn);
   const setImpactOn = useGraph((s) => s.setImpactOn);
   const folderName = useGraph((s) => s.folderName);
@@ -239,6 +241,13 @@ export default function Toolbar() {
           Nodeworks
           <span className="sub">单元节点编辑器</span>
         </div>
+        <button
+          className={portDir === 'vertical' ? 'on' : ''}
+          onClick={() => setPortDir(portDir === 'vertical' ? 'horizontal' : 'vertical')}
+          title={portDir === 'vertical' ? '端口：上下排布（点击切回左右）' : '端口：左右排布（点击切换上下）'}
+        >
+          {portDir === 'vertical' ? '⇅' : '⇄'}
+        </button>
         <div className="view-switch" role="group" aria-label="视图">
           <button
             className={view === 'graph' ? 'on' : ''}

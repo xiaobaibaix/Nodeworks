@@ -1947,3 +1947,34 @@ button.danger:hover:not(:disabled) { background: #2a1518; border-color: #7f3a3a;
   border-color: #4c8dff;
   background: #12304a;
 }
+
+
+/* 竖向端口：输入一排在上、输出一排在下，连线自上而下 */
+.unit-ports.vertical {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 6px 10px;
+}
+.unit-ports.vertical.out { justify-content: flex-end; }
+.unit-ports.vertical.in { margin-top: 6px; }
+.unit-ports.vertical.out { margin-bottom: 2px; }
+
+.unit-ports.vertical .unit-port {
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #161a22;
+}
+.unit-ports.vertical .unit-port span { font-size: 11px; }
+.unit-ports.vertical .react-flow__handle.unit-handle {
+  width: 14px;
+  height: 14px;
+}
+.unit-ports.vertical .react-flow__handle.unit-handle::after {
+  width: 8px;
+  height: 8px;
+}
